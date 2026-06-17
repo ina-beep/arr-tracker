@@ -1,0 +1,6 @@
+cloudflared
+cloudflared.tgz
+*.tgz
+*.zip
+tunnel.log
+gh

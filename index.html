@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
+<title>Road to $10M ARR</title>
+<style>
+  :root{
+    --purple:#7c3aed;
+    --purple-bright:#a855f7;
+    --bg:#0b0710;
+    --muted:#8b7fa6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 800px at 50% -10%,#1a0f2e 0%,var(--bg) 60%);
+    color:#efeaf7;display:flex;align-items:center;justify-content:center;
+    min-height:100vh;overflow:hidden;text-align:center;
+  }
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
+  .wrap{position:relative;z-index:10;padding:32px;max-width:880px;width:100%}
+  .eyebrow{letter-spacing:.35em;text-transform:uppercase;font-size:13px;color:var(--muted);margin-bottom:18px}
+  .pct{
+    font-weight:800;line-height:.95;
+    font-size:clamp(64px,18vw,200px);
+    color:var(--purple);
+    text-shadow:0 0 40px rgba(124,58,237,.45);
+    font-variant-numeric:tabular-nums;
+    display:flex;justify-content:center;align-items:flex-end;text-align:center;width:100%;
+  }
+  .pct .sym{font-size:.45em;vertical-align:super;color:var(--purple-bright)}
+  /* slot-machine reels */
+  #pctNum{display:inline-flex;align-items:flex-end;justify-content:center}
+  .reel{display:inline-block;height:1em;line-height:1em;overflow:hidden;vertical-align:bottom}
+  .reel .strip{display:flex;flex-direction:column;will-change:transform;
+    transition:transform 1.6s cubic-bezier(.16,1,.3,1)}
+  .reel .strip span{height:1em;line-height:1em;display:block;text-align:center}
+  .dotchar{display:inline-block}
+  .sub{margin-top:22px;font-size:clamp(29px,8.1vw,90px);line-height:1.05;
+    color:#ffffff;font-weight:700;text-align:center;width:100%}
+  .sub b{color:#ffffff;font-weight:700}
+  .days{margin-top:16px;font-size:clamp(16px,3vw,30px);font-weight:600;color:var(--purple-bright)}
+  .bar{margin:34px auto 8px;height:16px;width:min(620px,90%);background:#241634;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(168,85,247,.25)}
+  .fill{height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--purple-bright));border-radius:999px;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .scale{display:flex;justify-content:space-between;width:min(620px,90%);margin:0 auto;font-size:12px;color:var(--muted)}
+  .foot{margin-top:30px;font-size:12px;color:#5e5274}
+  .pulse{position:absolute;top:14px;right:18px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399;animation:b 1.6s infinite}
+  @keyframes b{0%,100%{opacity:1}50%{opacity:.25}}
+  .celebrate .pct{animation:pop 1s ease}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+  .banner{display:none;margin-top:26px;font-size:clamp(22px,5vw,40px);font-weight:800;
+    background:linear-gradient(90deg,#a855f7,#f0abfc,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div class="pulse"><span class="dot"></span><span id="live">live · #arr-updates</span></div>
+
+<div class="wrap" id="wrap">
+  <div class="pct" id="pct"><span id="pctNum">—</span></div>
+  <div class="sub" id="sub">of the way to ARR goal!</div>
+
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="days" id="days"></div>
+
+  <div class="banner" id="banner">🎉 WE HIT $10M ARR! 🎉</div>
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+const GOAL = 10000000;
+const BASE = 9418231;          // progress measured from here ( = 0% )
+const RANGE = 581769;          // denominator = 10,000,000 − 9,418,231
+const fmt = n => "$" + Math.round(n).toLocaleString("en-US");
+let celebrated = false, lastArr = null;
+
+/* Days left in the current month, counted in Eastern time, where the count
+   ticks down at 5:00pm ET (we shift +7h so 5pm ET lands on the next ET midnight). */
+function daysLeftInMonth(){
+  const shifted = new Date(Date.now() + 7*3600*1000);
+  const parts = new Intl.DateTimeFormat("en-US",{
+    timeZone:"America/New_York", year:"numeric", month:"numeric", day:"numeric"
+  }).formatToParts(shifted);
+  const y = +parts.find(p=>p.type==="year").value;
+  const m = +parts.find(p=>p.type==="month").value;   // 1-12
+  const day = +parts.find(p=>p.type==="day").value;
+  const daysInMonth = new Date(y, m, 0).getDate();     // last day of month m
+  return Math.max(0, daysInMonth - day);
+}
+function updateDays(){
+  const n = daysLeftInMonth();
+  document.getElementById("days").textContent =
+    n + (n === 1 ? " day left to go" : " days left to go");
+}
+
+function render(d){
+  const arr = d.arr;
+  updateDays();
+  // numerator = latest ARR − 9,418,231 ; denominator = 581,769
+  const progress = Math.min(100, Math.max(0, (arr - BASE) / RANGE * 100));
+  setSlot(progress >= 100 ? "100%" : progress.toFixed(2) + "%");
+  document.getElementById("fill").style.width = progress + "%";
+  document.getElementById("sub").textContent = "of the way to ARR goal!";
+  let when = d.updated_label || "—";
+  if(d.updated_ts){
+    when = new Date(d.updated_ts * 1000).toLocaleString("en-US", {
+      timeZone:"America/New_York", month:"short", day:"numeric", year:"numeric",
+      hour:"numeric", minute:"2-digit", hour12:true
+    }) + " ET";
+  }
+  document.getElementById("foot").textContent = "Latest update: " + when;
+
+  if(progress >= 100 && !celebrated){ celebrated = true; party(); }
+  if(progress < 100){
+    celebrated = false;                       // re-arm if ARR dips back below goal
+    document.getElementById("pct").style.display = "";   // show digits again
+    document.getElementById("sub").style.display = "";   // show subtitle again
+    document.getElementById("days").style.display = "";  // show days again
+  }
+  lastArr = arr;
+}
+
+/* ---------- Slot-machine number ---------- */
+let slotPrev = "";          // last value shown
+let slotBuilt = "";         // structure currently in the DOM (digits/dots layout)
+function buildSlot(text){
+  const host = document.getElementById("pctNum");
+  host.innerHTML = "";
+  for(const ch of text){
+    if(ch >= "0" && ch <= "9"){
+      const reel = document.createElement("span"); reel.className = "reel";
+      const strip = document.createElement("span"); strip.className = "strip";
+      // a few full 0-9 cycles so it spins before settling
+      for(let c=0;c<3;c++) for(let d=0;d<10;d++){
+        const s=document.createElement("span"); s.textContent=d; strip.appendChild(s);
+      }
+      for(let d=0;d<10;d++){ const s=document.createElement("span"); s.textContent=d; strip.appendChild(s); }
+      reel.appendChild(strip); host.appendChild(reel);
+    }else{
+      const s=document.createElement("span"); s.className="dotchar"; s.textContent=ch;
+      host.appendChild(s);
+    }
+  }
+  slotBuilt = text.replace(/[0-9]/g,"#"); // remember layout shape
+}
+function setSlot(text){
+  if(text === slotPrev) return;          // no change → don't re-spin
+  const host = document.getElementById("pctNum");
+  const sameShape = text.replace(/[0-9]/g,"#") === slotBuilt && slotPrev !== "";
+  if(!sameShape) buildSlot(text);
+  const reels = host.querySelectorAll(".reel");
+  const prevDigits = sameShape ? [...slotPrev].filter(c=>c>="0"&&c<="9") : null;
+  let ri = 0;
+  [...text].forEach(ch=>{
+    if(ch < "0" || ch > "9") return;
+    const reel = reels[ri]; if(!reel){ ri++; return; }
+    const strip = reel.firstChild;
+    const d = +ch;
+    const target = 30 + d;               // after 3 spin-cycles, land on digit
+    const prevD = prevDigits ? +prevDigits[ri] : null;
+    if(prevD === d){
+      // digit unchanged → leave it sitting still, no spin
+      strip.style.transition = "none";
+      strip.style.transform = "translateY(-" + target + "em)";
+    }else{
+      // digit changed → spin it into place
+      strip.style.transition = "none";
+      strip.style.transform = "translateY(0em)";
+      strip.style.transitionDelay = (ri*0.09) + "s";   // settle left→right
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        strip.style.transition = "transform 1.6s cubic-bezier(.16,1,.3,1)";
+        strip.style.transform = "translateY(-" + target + "em)";
+      }));
+    }
+    ri++;
+  });
+  slotPrev = text;
+}
+
+async function poll(){
+  try{
+    const r = await fetch("arr.json?t=" + Date.now(), {cache:"no-store"});
+    const d = await r.json();
+    render(d);
+  }catch(e){ /* keep last value */ }
+}
+poll();
+setInterval(poll, 5000);
+/* In kiosk/signage mode (Chrome launched with --autoplay-policy=no-user-gesture-required)
+   the audio engine starts immediately, so the fanfare fires with NO interaction at all. */
+addEventListener("load", ()=>{ try{ getCtx(); }catch(e){} });
+
+/* ---------- Celebration ---------- */
+let actx = null, wantFanfare = false;
+function audioReady(){ return actx && actx.state === "running"; }
+function getCtx(){
+  if(!actx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+  }
+  if(actx.state === "suspended") actx.resume().then(flushFanfare);
+  return actx;
+}
+function flushFanfare(){
+  if(wantFanfare && audioReady()){ wantFanfare = false; fanfare(); }
+}
+/* Play now if audio is unlocked; otherwise queue it to fire the instant it unlocks. */
+function celebrateSound(){
+  getCtx();
+  if(audioReady()) fanfare();
+  else wantFanfare = true;
+}
+
+function tone(ctx, type, f0, f1, t, dur, vol){
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  if(f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+
+function fanfare(){
+  try{
+    const ctx = getCtx();
+    const now = ctx.currentTime + 0.03;
+
+    // 1) Party-horn rip — a kazoo-like upward slide
+    tone(ctx, "sawtooth", 180, 520, now, 0.45, 0.18);
+    tone(ctx, "square",   90, 260, now, 0.45, 0.06); // buzzy body
+
+    // 2) Bouncy ascending melody (C E G C E G C) — fun & playful
+    const mel = [523.25,659.25,783.99,1046.5,1318.5,1568,2093];
+    mel.forEach((f,i)=>{
+      const t = now + 0.45 + i*0.11;
+      tone(ctx, "triangle", f, f, t, 0.22, 0.32);
+      tone(ctx, "sine",     f*2, f*2, t, 0.18, 0.08); // sparkle
+    });
+
+    // 3) Big triumphant chord to land it
+    const tEnd = now + 0.45 + mel.length*0.11 + 0.05;
+    [523.25,659.25,783.99,1046.5].forEach(f=>
+      tone(ctx, "triangle", f, f, tEnd, 1.6, 0.22));
+    [1568,2093].forEach(f=>
+      tone(ctx, "sine", f, f, tEnd, 1.8, 0.10)); // shimmer
+  }catch(e){}
+}
+
+function party(){
+  document.getElementById("wrap").classList.add("celebrate");
+  document.getElementById("banner").style.display = "block";
+  document.getElementById("live").textContent = "GOAL REACHED 🚀";
+  document.getElementById("sub").style.display = "none";  // remove the subtitle at 100% (keep the big 100%)
+  document.getElementById("days").style.display = "none"; // remove days-left at 100%
+  celebrateSound();
+  confettiBurst();
+}
+
+/* ---------- Confetti ---------- */
+const cv = document.getElementById("confetti");
+const cx = cv.getContext("2d");
+let parts = [];
+function resize(){ cv.width = innerWidth; cv.height = innerHeight; }
+resize(); addEventListener("resize", resize);
+function confettiBurst(){
+  const colors=["#a855f7","#7c3aed","#f0abfc","#c084fc","#ffffff","#e9d5ff"];
+  for(let i=0;i<320;i++){
+    parts.push({
+      x:Math.random()*cv.width, y:-20-Math.random()*cv.height*0.3,
+      vx:(Math.random()-0.5)*6, vy:2+Math.random()*5,
+      s:5+Math.random()*7, c:colors[i%colors.length],
+      a:Math.random()*Math.PI, va:(Math.random()-0.5)*0.3
+    });
+  }
+  let frames=0;
+  (function loop(){
+    cx.clearRect(0,0,cv.width,cv.height);
+    parts.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.08; p.a+=p.va;
+      cx.save(); cx.translate(p.x,p.y); cx.rotate(p.a);
+      cx.fillStyle=p.c; cx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.6); cx.restore();
+    });
+    parts = parts.filter(p=>p.y < cv.height+40);
+    if(parts.length && frames++ < 700) requestAnimationFrame(loop);
+    else cx.clearRect(0,0,cv.width,cv.height);
+  })();
+}
+
+/* keep audio unlocked: any interaction primes the audio engine (browsers block autoplay).
+   After this one-time unlock, the fanfare auto-fires when data hits 100% — no further clicks. */
+function unlockAudio(){
+  getCtx();
+  setTimeout(flushFanfare, 60); // if a celebration is pending, play it now
+}
+["click","keydown","pointerdown","touchstart","scroll","mousemove"].forEach(ev =>
+  addEventListener(ev, unlockAudio, {once:true}));
+/* also try to unlock as soon as the tab is focused/visible */
+addEventListener("visibilitychange", ()=>{ if(!document.hidden) getCtx(); });
+window.addEventListener("focus", getCtx);
+
+/* DEMO: press "g" to simulate hitting the goal */
+addEventListener("keydown", e=>{ if(e.key==="g") render({arr:GOAL, updated_label:"DEMO — goal hit"}); });
+</script>
+</body>
+</html>
