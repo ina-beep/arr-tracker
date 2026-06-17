@@ -44,7 +44,9 @@
   .sub{margin-top:22px;font-size:clamp(29px,8.1vw,90px);line-height:1.05;
     color:#ffffff;font-weight:700;text-align:center;width:100%}
   .sub b{color:#ffffff;font-weight:700}
-  .days{margin-top:16px;font-size:clamp(16px,3vw,30px);font-weight:600;color:var(--purple-bright)}
+  .goal-label{margin-top:14px;font-size:clamp(13px,2vw,18px);font-weight:700;
+    letter-spacing:.28em;text-transform:uppercase;color:#ffffff}
+  .days{margin-top:6px;font-size:clamp(16px,3vw,30px);font-weight:600;color:var(--purple-bright)}
   .bar{margin:34px auto 8px;height:16px;width:min(620px,90%);background:#241634;border-radius:999px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(168,85,247,.25)}
   .fill{height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--purple-bright));border-radius:999px;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
   .scale{display:flex;justify-content:space-between;width:min(620px,90%);margin:0 auto;font-size:12px;color:var(--muted)}
@@ -67,6 +69,7 @@
   <div class="sub" id="sub">of the way to ARR goal!</div>
 
   <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="goal-label" id="goalLabel">Monthly Goal</div>
   <div class="days" id="days"></div>
 
   <div class="banner" id="banner">🎉 WE HIT $10M ARR! 🎉</div>
@@ -122,6 +125,7 @@ function render(d){
     document.getElementById("pct").style.display = "";   // show digits again
     document.getElementById("sub").style.display = "";   // show subtitle again
     document.getElementById("days").style.display = "";  // show days again
+    document.getElementById("goalLabel").style.display = ""; // show label again
   }
   lastArr = arr;
 }
@@ -261,6 +265,7 @@ function party(){
   document.getElementById("live").textContent = "GOAL REACHED 🚀";
   document.getElementById("sub").style.display = "none";  // remove the subtitle at 100% (keep the big 100%)
   document.getElementById("days").style.display = "none"; // remove days-left at 100%
+  document.getElementById("goalLabel").style.display = "none"; // remove label at 100%
   celebrateSound();
   confettiBurst();
 }
